@@ -1,4 +1,4 @@
-# Analyseur de configuration Home Assistant — V4 (ligne de commande)
+# Analyseur de configuration Home Assistant — Local-Python (ligne de commande)
 
 L'application fonctionne **hors ligne** à partir d'une copie des fichiers Home Assistant.
 Elle n'écrit jamais dans le dossier Home Assistant fourni : la base SQLite et
@@ -141,3 +141,7 @@ que le fichier n'est plus verrouillé. Aucun changement du moteur d'analyse
 ni de la structure des données.
 
 Commande : `py -m unittest discover -s tests -v`
+
+## Synchronisation du moteur avec main
+
+La commande `analize` utilise le paquet `analyzer/` issu de main : correspondances des assistants renommés, fusion des entrées de configuration, liens Template YAML, références Jinja et dépendances Lovelace. Les tables objects, dependencies et errors sont horodatées via `imported_at`. Les commandes CLI restent inchangées ; aucune interface HA, WebSocket ni manifest HACS n’est importé.

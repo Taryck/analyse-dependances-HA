@@ -19,6 +19,13 @@ class Database:
             UNIQUE(source_id, target_id, yaml_path, reference_type));
         ''')
         self._ensure_columns()
+        self.db.executescript('''
+        CREATE INDEX IF NOT EXISTS idx_dependency_source ON dependencies(source_id);
+        CREATE INDEX IF NOT EXISTS idx_dependency_target ON dependencies(target_id);
+        CREATE INDEX IF NOT EXISTS idx_objects_area ON objects(area_id);
+        CREATE INDEX IF NOT EXISTS idx_objects_floor ON objects(floor_id);
+        CREATE INDEX IF NOT EXISTS idx_objects_category ON objects(category_id);
+        ''')
 
     def _ensure_columns(self):
         columns = {row[1] for row in self.db.execute('PRAGMA table_info(objects)')}
@@ -26,7 +33,16 @@ class Database:
                        'category_id','category_name','labels'):
             if column not in columns:
                 self.db.execute(f'ALTER TABLE objects ADD COLUMN {column} TEXT')
+        for table in ('objects','dependencies','errors'):
+            columns = {row[1] for row in self.db.execute(f'PRAGMA table_info({table})')}
+            if 'imported_at' not in columns:
+                self.db.execute(f'ALTER TABLE {table} ADD COLUMN imported_at TEXT')
         self.db.commit()
+
+    def stamp_import(self, imported_at):
+        """Date commune à tous les enregistrements de l'analyse terminée."""
+        for table in ('objects','dependencies','errors'):
+            self.db.execute(f'UPDATE {table} SET imported_at=?', (imported_at,))
 
     def reset(self):
         for table in ('objects','errors','dependencies'):
@@ -70,6 +86,87 @@ class Database:
             self.db.execute('UPDATE objects SET attributes=?,config_id=? WHERE object_id=?',
                             (json.dumps(attrs,ensure_ascii=False),config['config_id'],entity['object_id']))
             self.db.execute('DELETE FROM objects WHERE object_id=?', (config['object_id'],))
+
+    def reconcile_config_objects(self):
+        """Fusionne les objets de configuration associés à des entités.
+
+        Cette opération s'exécute après l'extraction de toutes les dépendances :
+        les références venant des entrées de configuration sont déjà reliées
+        directement aux entités. Ne conserve que les objets sans correspondance.
+        """
+        rows = list(self.db.execute(
+            "SELECT * FROM objects WHERE object_type IN ('helper', 'config_entry') "
+            "OR object_id LIKE 'input\\_%\\_config.%' ESCAPE '\\'"
+        ))
+        for row in rows:
+            oid = row['object_id']
+            # Un helper déjà inventorié sous son entity_id n'est PAS un doublon.
+            if row['object_type'] == 'helper' and row['entity_id'] == oid:
+                continue
+            attrs = json.loads(row['attributes'] or '{}')
+            if row['object_type'] == 'config_entry':
+                entry_id = row['config_id'] or attrs.get('entry_id')
+                if not entry_id:
+                    continue
+                entities = list(self.db.execute(
+                    "SELECT * FROM objects WHERE entity_id IS NOT NULL "
+                    "AND json_extract(attributes, '$.config_entry_id')=?", (entry_id,)
+                ))
+            else:
+                # input_datetime_config.heure_fin_hc -> input_datetime.heure_fin_hc.
+                # Les anciennes entrées possèdent parfois un unique_id plutôt
+                # qu'un entity_id. Ne jamais apparier par le seul nom affiché.
+                domain = row['domain']
+                key = oid.split('.', 1)[1] if '.' in oid else ''
+                if domain.endswith('_config'):
+                    domain = domain[:-7]
+                if not key or not domain.startswith('input_'):
+                    continue
+                # L'identifiant de stockage reste stable après renommage.
+                uid = row['unique_id'] or row['config_id'] or key
+                entities = list(self.db.execute(
+                    "SELECT * FROM objects WHERE domain=? AND unique_id=? "
+                    "AND entity_id IS NOT NULL AND source_file='core.entity_registry' "
+                    "AND json_extract(attributes,'$.platform')=?",
+                    (domain, uid, domain)
+                ))
+                if not entities:
+                    # Compatibilité avec les anciens inventaires sans unique_id.
+                    entity_id = f'{domain}.{key}'
+                    entities = list(self.db.execute(
+                        "SELECT * FROM objects WHERE entity_id=? "
+                        "AND source_file='core.entity_registry' AND unique_id IS NULL "
+                        "AND COALESCE(json_extract(attributes,'$.platform'),domain)=?",
+                        (entity_id, domain)
+                    ))
+                if len(entities) != 1:
+                    continue
+
+            if not entities:
+                continue
+            for entity in entities:
+                if entity['object_id'] == oid:
+                    continue
+                item_attrs = json.loads(entity['attributes'] or '{}')
+                if row['object_type'] == 'config_entry':
+                    item_attrs['config_entry_configuration'] = attrs
+                else:
+                    item_attrs['helper_configuration'] = attrs
+                    item_attrs['helper_source_file'] = row['source_file']
+                self.db.execute(
+                    'UPDATE objects SET attributes=? WHERE object_id=?',
+                    (json.dumps(item_attrs, ensure_ascii=False), entity['object_id'])
+                )
+                # Une dépendance dont la source est la configuration doit
+                # désormais appartenir à l'entité. L'unicité est préservée.
+                self.db.execute(
+                    "INSERT OR IGNORE INTO dependencies "
+                    "(source_id,target_id,source_file,yaml_path,reference_type) "
+                    "SELECT ?,target_id,source_file,yaml_path,reference_type "
+                    "FROM dependencies WHERE source_id=?", (entity['object_id'], oid)
+                )
+            self.db.execute('DELETE FROM dependencies WHERE source_id=?', (oid,))
+            self.db.execute('DELETE FROM objects WHERE object_id=?', (oid,))
 
     def enrich_objects(self):
         """Associe pièces, étages, catégories et étiquettes sans modifier l'identité."""
