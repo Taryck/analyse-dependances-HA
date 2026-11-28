@@ -1,12 +1,12 @@
 # Dependency Graph — intégration Home Assistant (HACS)
 
-**Version 1.0.0b1 — première version intégrée à Home Assistant.**
+**Version 1.6.0b1 — intégration Home Assistant.**
 
 Explorateur des entités, assistants, automatisations, catégories et dépendances de configuration.
 
 ## Installation (dépôt personnalisé HACS)
 
-1. Publier **le contenu de ce ZIP à la racine d’un dépôt GitHub** (pas le ZIP lui-même).
+1. Utiliser ce dépôt GitHub (branche `main`).
 2. HACS → menu ⋮ → Dépôts personnalisés → URL de votre dépôt → catégorie **Integration**.
 3. Installer « Dependency Graph » et **redémarrer Home Assistant**.
 4. Paramètres → Appareils et services → Ajouter une intégration → « Dependency Graph ».
@@ -30,7 +30,6 @@ listes paginées, fiches JSON, dépendances entrantes/sortantes et liens de navi
 - `missing: true` signifie absent de l'inventaire, pas forcément absent du Home Assistant actif.
 - Les informations brutes des registres peuvent contenir des métadonnées sensibles ; accès admin obligatoire.
 - Cette version n'est **pas encore validée sur une instance Home Assistant réelle**.
-- Avant publication publique, remplacer les URL `OWNER/REPOSITORY` dans `manifest.json`, publier le dépôt et vérifier HACS/hassfest.
 
 ## Validation locale du moteur
 
@@ -62,7 +61,7 @@ données analysées (pas les commentaires ni la mise en page originale).
 Les entités Template liées à une entrée `core.config_entries` affichent les
 options de cette seule entrée, sans recopier toutes les entrées du registre.
 
-## Dépendances Lovelace (branche feature/lovelace-dependencies)
+## Dépendances Lovelace
 
 L'analyse manuelle lit également les configurations des tableaux de bord :
 - `.storage/lovelace` et `.storage/lovelace.*` (mode stockage) ;
@@ -95,3 +94,10 @@ ne prouve pas qu'une entité peut être supprimée sans risque.
 Les traductions du panneau sont dans `frontend/i18n/fr.json` et
 `frontend/i18n/en.json`. La langue suit la préférence utilisateur
 Home Assistant ; les fichiers de configuration source ne sont jamais modifiés.
+
+## Correspondances et traçabilité
+
+- Les assistants renommés sont rapprochés par leur identifiant stable de stockage (`config_id` / `unique_id`), leur domaine et leur plateforme. Leur `entity_id` actuel est conservé ; les configurations associées sont fusionnées uniquement dans SQLite.
+- Les entités Template YAML dépendent explicitement de leur définition, rapprochée par domaine, plateforme et `unique_id`. Les références YAML/Jinja sont portées par la définition.
+- Les tables `objects`, `dependencies` et `errors` contiennent `imported_at`, identique à `analyzed_at` (date UTC ISO 8601 de fin d’analyse). La migration SQLite est automatique ; relancer une analyse pour renseigner les anciens objets.
+- La branche `Local-Python` est réservée à l’analyse hors ligne en ligne de commande.
