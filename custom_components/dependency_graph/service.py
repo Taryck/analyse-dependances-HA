@@ -53,6 +53,7 @@ class GraphService:
             # Une reconstruction échouée ne remplace pas la date du dernier succès.
             db.db.execute("CREATE TABLE IF NOT EXISTS analysis_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             analyzed_at = datetime.now(timezone.utc).isoformat()
+            db.stamp_import(analyzed_at)
             db.db.execute("INSERT OR REPLACE INTO analysis_metadata (key, value) VALUES ('analyzed_at', ?)", (analyzed_at,))
             db.db.commit()
             return {'objects': objects, 'dependencies': refs, 'errors': errors, 'analyzed_at': analyzed_at}
@@ -169,7 +170,7 @@ class GraphService:
             # On ne mélange pas le nombre d'occurrences YAML avec les objets distincts.
             # La requête calcule les compteurs sans charger toutes les dépendances en Python.
             sql = f"""WITH counted AS (
-                SELECT o.object_id,o.name,o.domain,o.object_type,o.source_file,o.area_name,o.floor_name,o.category_name,
+                SELECT o.object_id,o.name,o.domain,o.object_type,o.source_file,o.area_name,o.floor_name,o.category_name,o.imported_at,
                   (SELECT count(DISTINCT d.target_id) FROM dependencies d WHERE (d.source_id=o.object_id OR d.source_id=o.entity_id) AND d.reference_type NOT IN ('organisation','area','floor','category','label')) AS functional_out,
                   (SELECT count(DISTINCT d.source_id) FROM dependencies d WHERE (d.target_id=o.object_id OR d.target_id=o.entity_id) AND d.reference_type NOT IN ('organisation','area','floor','category','label')) AS functional_in,
                   (SELECT count(DISTINCT d.target_id) FROM dependencies d LEFT JOIN objects x ON x.object_id=d.target_id OR x.entity_id=d.target_id WHERE (d.source_id=o.object_id OR d.source_id=o.entity_id) AND d.reference_type NOT IN ('organisation','area','floor','category','label') AND x.object_id IS NULL) AS missing_count,
