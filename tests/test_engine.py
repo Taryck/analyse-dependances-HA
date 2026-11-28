@@ -164,3 +164,42 @@ class TemplateDefinitionTests(unittest.TestCase):
                 self.assertEqual(scan_all(root, db, path), 2)
             finally:
                 db.close()
+
+
+class RenamedHelperTests(unittest.TestCase):
+    def test_storage_id_matches_registry_unique_id(self):
+        from custom_components.dependency_graph.analyzer.parsers.json.helper_parser import HelperJsonParser
+        from custom_components.dependency_graph.analyzer.parsers.json.entity_registry_parser import EntityRegistryParser
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Database(Path(tmp) / 'test.db')
+            try:
+                pairs = [
+                    ('input_datetime', 'chauffage_duree_du_boos', 'chauffage_duree_boost'),
+                    ('input_number', 'chauffage_temp_hors_gel', 'temp_hors_gel'),
+                ]
+                for domain, uid, name in pairs:
+                    HelperJsonParser(db).parse({'data': {'items': [{'id': uid, 'name': 'Helper'}]}}, domain)
+                    EntityRegistryParser(db).parse({'data': {'entities': [
+                        {'entity_id': f'{domain}.{name}', 'platform': domain, 'unique_id': uid},
+                        {'entity_id': f'{domain}.{uid}', 'platform': domain, 'unique_id': 'other_' + uid},
+                    ]}}, 'core.entity_registry')
+                db.reconcile_config_objects()
+                for domain, uid, name in pairs:
+                    self.assertIsNone(db.db.execute('SELECT 1 FROM objects WHERE object_id=?',
+                        (f'{domain}_config.{uid}',)).fetchone())
+                    row = db.db.execute('SELECT attributes FROM objects WHERE object_id=?',
+                        (f'{domain}.{name}',)).fetchone()
+                    self.assertEqual(json.loads(row['attributes'])['helper_configuration']['id'], uid)
+                    other = db.db.execute('SELECT attributes FROM objects WHERE object_id=?',
+                        (f'{domain}.{uid}',)).fetchone()
+                    self.assertNotIn('helper_configuration', json.loads(other['attributes']))
+                db.db.execute("INSERT INTO dependencies(source_id,target_id,source_file,yaml_path,reference_type) VALUES (?,?,?,?,?)",
+                    ('input_number.temp_hors_gel', 'sensor.source', 'configuration.yaml', 'test', 'direct'))
+                db.error('test', 'test error')
+                stamp = '2026-11-28T16:00:00+00:00'
+                db.stamp_import(stamp)
+                for table in ('objects', 'dependencies', 'errors'):
+                    self.assertEqual([row[0] for row in db.db.execute(f'SELECT DISTINCT imported_at FROM {table}')], [stamp])
+                self.assertEqual(build_detail(db, 'input_number.temp_hors_gel')['object']['imported_at'], stamp)
+            finally:
+                db.close()
