@@ -126,3 +126,41 @@ class InterfaceFiltersTests(unittest.TestCase):
             self.assertIn({'floor':'RDC','area':'Salon'},values['floor_areas'])
             self.assertIn({'floor':'1er','area':'Chambre'},values['floor_areas'])
             self.assertNotIn({'floor':'RDC','area':'Chambre'},values['floor_areas'])
+
+
+class TemplateDefinitionTests(unittest.TestCase):
+    def test_registered_template_depends_on_yaml_definition(self):
+        from custom_components.dependency_graph.analyzer.dependencies.all_objects import scan_all
+        from custom_components.dependency_graph.analyzer.parsers.yaml.template_parser import TemplateParser
+        from custom_components.dependency_graph.analyzer.parsers.json.entity_registry_parser import EntityRegistryParser
+        import yaml
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            db = Database(root / 'test.db')
+            try:
+                blocks = [{'sensor': [{'unique_id': 'eau_chaude_conso_jour',
+                           'name': 'Eau chaude consommation relevé',
+                           'state': "{{ states('sensor.source') }}"}]}]
+                TemplateParser(db).parse(blocks, 'tbe_templates.yaml')
+                EntityRegistryParser(db).parse({'data': {'entities': [
+                    {'entity_id': 'sensor.renomme', 'platform': 'template',
+                     'unique_id': 'eau_chaude_conso_jour'},
+                    {'entity_id': 'sensor.autre', 'platform': 'mqtt',
+                     'unique_id': 'eau_chaude_conso_jour'},
+                    {'entity_id': 'sensor.source', 'platform': 'mqtt'}]}},
+                    'core.entity_registry')
+                path = root / 'global.yaml'
+                path.write_text(yaml.safe_dump({'template': {
+                    'fichier_d_origine': 'tbe_templates.yaml', 'contenu': blocks}}),
+                    encoding='utf-8')
+                self.assertEqual(scan_all(root, db, path), 2)
+                db.reconcile_config_objects()
+                definition = 'template_sensor.eau_chaude_conso_jour'
+                self.assertEqual([x['id'] for x in build_detail(db, 'sensor.renomme')['depend_on']], [definition])
+                detail = build_detail(db, definition)
+                self.assertEqual([x['id'] for x in detail['required_by']], ['sensor.renomme'])
+                self.assertEqual([x['id'] for x in detail['depend_on']], ['sensor.source'])
+                self.assertEqual(build_detail(db, 'sensor.autre')['depend_on'], [])
+                self.assertEqual(scan_all(root, db, path), 2)
+            finally:
+                db.close()
