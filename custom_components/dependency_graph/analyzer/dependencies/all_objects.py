@@ -69,13 +69,24 @@ def scan_all(root,db,global_path=None):
             for i,block in enumerate(content):
                 if not isinstance(block,dict):continue
                 for domain,items in block.items():
-                    if domain not in ('sensor','binary_sensor','switch','number','select','button','text','cover','light') or not isinstance(items,list):continue
+                    if domain not in ('sensor','binary_sensor','switch','number','select','button','text','cover','light','fan','lock','weather'):continue
+                    if isinstance(items,dict):items=[items]
+                    if not isinstance(items,list):continue
                     for j,item in enumerate(items):
                         if not isinstance(item,dict):continue
                         uid=item.get('unique_id')
                         if not uid:continue
-                        source=canonical(domain,uid,f'template_{domain}.{uid}')
-                        walk({k:v for k,v in block.items() if k not in ('sensor','binary_sensor','switch','number','select','button','text','cover','light')},source,filename,f'template[{i}].shared')
+                        source=f'template_{domain}.{uid}'
+                        entities=list(db.db.execute(
+                            "SELECT entity_id FROM objects WHERE domain=? AND unique_id=? "
+                            "AND entity_id IS NOT NULL AND json_extract(attributes,'$.platform')='template'",
+                            (domain,str(uid))))
+                        if len(entities)==1:
+                            cur=db.db.execute(
+                                'INSERT OR IGNORE INTO dependencies (source_id,target_id,source_file,yaml_path,reference_type) VALUES (?,?,?,?,?)',
+                                (entities[0]['entity_id'],source,filename,f'template[{i}].{domain}[{j}].unique_id','template_definition'))
+                            count+=cur.rowcount
+                        walk({k:v for k,v in block.items() if k not in ('sensor','binary_sensor','switch','number','select','button','text','cover','light','fan','lock','weather')},source,filename,f'template[{i}].shared')
                         walk(item,source,filename,f'template[{i}].{domain}[{j}]')
         elif section in ('script','scene') and isinstance(content,dict):
             for key,item in content.items():
