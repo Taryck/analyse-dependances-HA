@@ -33,7 +33,16 @@ class Database:
                        'category_id','category_name','labels'):
             if column not in columns:
                 self.db.execute(f'ALTER TABLE objects ADD COLUMN {column} TEXT')
+        for table in ('objects','dependencies','errors'):
+            columns = {row[1] for row in self.db.execute(f'PRAGMA table_info({table})')}
+            if 'imported_at' not in columns:
+                self.db.execute(f'ALTER TABLE {table} ADD COLUMN imported_at TEXT')
         self.db.commit()
+
+    def stamp_import(self, imported_at):
+        """Date commune à tous les enregistrements de l'analyse terminée."""
+        for table in ('objects','dependencies','errors'):
+            self.db.execute(f'UPDATE {table} SET imported_at=?', (imported_at,))
 
     def reset(self):
         for table in ('objects','errors','dependencies'):
@@ -113,14 +122,22 @@ class Database:
                     domain = domain[:-7]
                 if not key or not domain.startswith('input_'):
                     continue
-                entity_id = f'{domain}.{key}'
+                # L'identifiant de stockage reste stable après renommage.
+                uid = row['unique_id'] or row['config_id'] or key
                 entities = list(self.db.execute(
-                    "SELECT * FROM objects WHERE entity_id=? OR object_id=?", (entity_id, entity_id)
+                    "SELECT * FROM objects WHERE domain=? AND unique_id=? "
+                    "AND entity_id IS NOT NULL AND source_file='core.entity_registry' "
+                    "AND json_extract(attributes,'$.platform')=?",
+                    (domain, uid, domain)
                 ))
-                if not entities and row['unique_id']:
+                if not entities:
+                    # Compatibilité avec les anciens inventaires sans unique_id.
+                    entity_id = f'{domain}.{key}'
                     entities = list(self.db.execute(
-                        "SELECT * FROM objects WHERE domain=? AND unique_id=? "
-                        "AND entity_id IS NOT NULL", (domain, row['unique_id'])
+                        "SELECT * FROM objects WHERE entity_id=? "
+                        "AND source_file='core.entity_registry' AND unique_id IS NULL "
+                        "AND COALESCE(json_extract(attributes,'$.platform'),domain)=?",
+                        (entity_id, domain)
                     ))
                 if len(entities) != 1:
                     continue
