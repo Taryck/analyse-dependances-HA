@@ -42,6 +42,18 @@ class UiContractTests(unittest.TestCase):
             self.assertIn(key, panel)
             self.assertIn(key, service)
 
+    def test_missing_object_warning_and_refresh_reminder(self):
+        panel = (COMP/'frontend/panel.js').read_text()
+        self.assertIn("? '⚠'", panel)
+        self.assertNotIn("? '⚠ Objet manquant'", panel)
+        self.assertIn('refresh-reminder', panel)
+        self.assertIn('Ctrl + F5 après mise à jour', panel)
+
+    def test_error_filter_query_uses_or(self):
+        service = (COMP/'service.py').read_text()
+        self.assertIn('OR (? AND missing_count > 0)', service)
+        self.assertIn("OR (? AND object_type='missing')", service)
+
     def test_detail_and_source_contract(self):
         panel = (COMP/'frontend/panel.js').read_text()
         service = (COMP/'service.py').read_text()

@@ -73,6 +73,42 @@ class IntegrationEngineTests(unittest.TestCase):
             self.assertEqual([x['id'] for x in detail['required_by']],
                              ['sensor.tarif_tempo_precedent'])
 
+    def test_error_filters_are_combined_with_or(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            service = GraphService(tmp)
+            service.storage.mkdir(parents=True, exist_ok=True)
+            db = Database(service.db_path)
+            try:
+                db.add({'object_id':'sensor.source_missing','domain':'sensor',
+                        'object_type':'entity','entity_id':'sensor.source_missing',
+                        'source_file':'core.entity_registry','attributes':{}})
+                db.add({'object_id':'select.absent','domain':'select',
+                        'object_type':'missing','source_type':'dependency',
+                        'source_file':'configuration.yaml','attributes':{}})
+                db.add({'object_id':'sensor.unused','domain':'sensor',
+                        'object_type':'entity','entity_id':'sensor.unused',
+                        'source_file':'core.entity_registry','attributes':{}})
+                db.db.execute(
+                    "INSERT INTO dependencies(source_id,target_id,source_file,yaml_path,reference_type) VALUES (?,?,?,?,?)",
+                    ('sensor.source_missing','select.absent','configuration.yaml','test.entity_id','direct'))
+                db.commit()
+            finally:
+                db.close()
+
+            missing_dependency = {x['object_id'] for x in service.list_objects(missing_only=True)['items']}
+            missing_object = {x['object_id'] for x in service.list_objects(missing_objects_only=True)['items']}
+            unused_object = {x['object_id'] for x in service.list_objects(no_dependencies=True)['items']}
+            self.assertIn('sensor.source_missing', missing_dependency)
+            self.assertIn('select.absent', missing_object)
+            self.assertIn('sensor.unused', unused_object)
+
+            combined = {x['object_id'] for x in service.list_objects(
+                missing_only=True, missing_objects_only=True)['items']}
+            self.assertEqual(combined, missing_dependency | missing_object)
+            all_three = {x['object_id'] for x in service.list_objects(
+                missing_only=True, missing_objects_only=True, no_dependencies=True)['items']}
+            self.assertEqual(all_three, missing_dependency | missing_object | unused_object)
+
     def test_service_list(self):
         with tempfile.TemporaryDirectory() as tmp:
             service=GraphService(tmp)
