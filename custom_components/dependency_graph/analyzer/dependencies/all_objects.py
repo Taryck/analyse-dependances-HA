@@ -14,7 +14,7 @@ JINJA_SET = re.compile(r"""{%\s*set\s+([a-z_][a-z0-9_]*)\s*=\s*['"]([a-z_][a-z0-
 JINJA_VARIABLE_USE = re.compile(r"(?:states\s*\[\s*{v}\s*\]|(?:is_state|is_state_attr|state_attr|has_value|expand|states)\s*\(\s*{v}\s*[,\)])", re.I)
 JINJA_DOT = re.compile(r'\bstates\.([a-z_][a-z0-9_]*)\.([a-z0-9_]+)',re.I)
 DIRECT = {'entity_id','entity','source','above','below','at'}
-SKIP = {'fichier_d_origine','alias','description','name','icon','action','service','trigger','condition','device_id','area_id','label_id','domain','platform','unique_id','id'}
+SKIP = {'fichier_d_origine','alias','description','name','icon','action','service','condition','device_id','area_id','label_id','domain','platform','unique_id','id'}
 
 def references(value,key):
     if not isinstance(value,str):return []
@@ -78,14 +78,22 @@ def scan_all(root,db,global_path=None):
                         if not uid:continue
                         source=f'template_{domain}.{uid}'
                         entities=list(db.db.execute(
-                            "SELECT entity_id FROM objects WHERE domain=? AND unique_id=? "
+                            "SELECT * FROM objects WHERE domain=? AND unique_id=? "
                             "AND entity_id IS NOT NULL AND json_extract(attributes,'$.platform')='template'",
                             (domain,str(uid))))
                         if len(entities)==1:
-                            cur=db.db.execute(
-                                'INSERT OR IGNORE INTO dependencies (source_id,target_id,source_file,yaml_path,reference_type) VALUES (?,?,?,?,?)',
-                                (entities[0]['entity_id'],source,filename,f'template[{i}].{domain}[{j}].unique_id','template_definition'))
-                            count+=cur.rowcount
+                            # L'entité du registre est l'identité canonique du capteur.
+                            # La définition YAML enrichit cet objet au lieu de créer
+                            # un second nœud template_sensor.<unique_id>.
+                            entity=entities[0]
+                            attrs=json.loads(entity['attributes'] or '{}')
+                            attrs['yaml_configuration']=item
+                            attrs['yaml_source_file']=filename
+                            db.db.execute(
+                                'UPDATE objects SET attributes=? WHERE object_id=?',
+                                (json.dumps(attrs,ensure_ascii=False),entity['object_id']))
+                            db.db.execute('DELETE FROM objects WHERE object_id=?',(source,))
+                            source=entity['entity_id']
                         walk({k:v for k,v in block.items() if k not in ('sensor','binary_sensor','switch','number','select','button','text','cover','light','fan','lock','weather')},source,filename,f'template[{i}].shared')
                         walk(item,source,filename,f'template[{i}].{domain}[{j}]')
         elif section in ('script','scene') and isinstance(content,dict):
