@@ -88,6 +88,8 @@ def scan_all(root,db,global_path=None):
                             entity=entities[0]
                             attrs=json.loads(entity['attributes'] or '{}')
                             attrs['yaml_configuration']=item
+                            if 'trigger' in block:
+                                attrs['yaml_triggers']=block['trigger']
                             attrs['yaml_source_file']=filename
                             db.db.execute(
                                 'UPDATE objects SET attributes=? WHERE object_id=?',
