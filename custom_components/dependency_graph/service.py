@@ -45,6 +45,20 @@ class GraphService:
         try:
             refs = scan_all(self.root, db, self.global_path)
             refs += scan_dashboards(self.root, db, self.global_path)
+            # Une cible référencée mais absente du registre devient un objet
+            # consultable, sans être présentée comme une entité HA existante.
+            db.db.execute("""
+                INSERT OR IGNORE INTO objects
+                    (object_id,domain,object_type,source_type,source_file,name,attributes)
+                SELECT DISTINCT d.target_id, substr(d.target_id,1,instr(d.target_id,'.')-1),
+                       'missing','dependency',d.source_file,d.target_id,'{}'
+                FROM dependencies d
+                WHERE instr(d.target_id,'.')>0
+                  AND NOT EXISTS (
+                      SELECT 1 FROM objects o
+                      WHERE o.object_id=d.target_id OR o.entity_id=d.target_id
+                  )
+            """)
             db.reconcile_config_objects()
             objects = db.db.execute('SELECT count(*) FROM objects').fetchone()[0]
             errors = db.db.execute('SELECT count(*) FROM errors').fetchone()[0]
@@ -60,7 +74,7 @@ class GraphService:
         finally:
             db.close()
 
-    def list_objects(self, query='', domain='', area='', floor='', category='', scope='', family='', limit=500, offset=0, sort='object_id', descending=False, missing_only=False, no_dependencies=False, measurement=None, unit=None, measurements=None):
+    def list_objects(self, query='', domain='', area='', floor='', category='', scope='', family='', limit=500, offset=0, sort='object_id', descending=False, missing_only=False, no_dependencies=False, missing_objects_only=False, measurement=None, unit=None, measurements=None):
         """Inventaire paginé avec compteurs de voisins distincts et tri serveur."""
         if not self.db_path.is_file():
             return {'items': [], 'total': 0, 'analyzed': False, 'analyzed_at': None}
@@ -173,7 +187,7 @@ class GraphService:
                 SELECT o.object_id,o.name,o.domain,o.object_type,o.source_file,o.area_name,o.floor_name,o.category_name,o.imported_at,
                   (SELECT count(DISTINCT d.target_id) FROM dependencies d WHERE (d.source_id=o.object_id OR d.source_id=o.entity_id) AND d.reference_type NOT IN ('organisation','area','floor','category','label')) AS functional_out,
                   (SELECT count(DISTINCT d.source_id) FROM dependencies d WHERE (d.target_id=o.object_id OR d.target_id=o.entity_id) AND d.reference_type NOT IN ('organisation','area','floor','category','label')) AS functional_in,
-                  (SELECT count(DISTINCT d.target_id) FROM dependencies d LEFT JOIN objects x ON x.object_id=d.target_id OR x.entity_id=d.target_id WHERE (d.source_id=o.object_id OR d.source_id=o.entity_id) AND d.reference_type NOT IN ('organisation','area','floor','category','label') AND x.object_id IS NULL) AS missing_count,
+                  (SELECT count(DISTINCT d.target_id) FROM dependencies d LEFT JOIN objects x ON x.object_id=d.target_id OR x.entity_id=d.target_id WHERE (d.source_id=o.object_id OR d.source_id=o.entity_id) AND d.reference_type NOT IN ('organisation','area','floor','category','label') AND (x.object_id IS NULL OR x.object_type='missing')) AS missing_count,
                   (CASE WHEN o.area_id IS NOT NULL AND o.domain!='area' THEN 1 ELSE 0 END) + (CASE WHEN o.category_id IS NOT NULL AND o.domain NOT IN ('category') THEN 1 ELSE 0 END) + (CASE WHEN o.floor_id IS NOT NULL AND o.domain='area' THEN 1 ELSE 0 END) AS org_out,
                   (SELECT count(*) FROM objects x WHERE (o.domain='area' AND x.area_id=substr(o.object_id,6) AND x.object_id!=o.object_id) OR (o.domain='floor' AND x.domain='area' AND x.floor_id=substr(o.object_id,7)) OR (o.domain='category' AND x.category_id=substr(o.object_id,instr(o.object_id,'.')+1+instr(substr(o.object_id,instr(o.object_id,'.')+1),'.')) AND x.object_id!=o.object_id)) AS org_in
                 FROM objects o WHERE {where}
@@ -182,13 +196,14 @@ class GraphService:
               FROM counted
               WHERE (NOT ? OR missing_count > 0)
                 AND (NOT ? OR (functional_out = 0 AND functional_in = 0 AND org_in = 0 AND org_out = 0))
+                AND (NOT ? OR object_type='missing')
               ORDER BY {order} {direction},object_id ASC LIMIT ? OFFSET ?"""
             # Pour conserver une pagination correcte, le total doit respecter
             # exactement les mêmes filtres calculés que la requête de lignes.
             # Une sous-requête compte les résultats sans LIMIT/OFFSET.
             count_sql = sql.rsplit(' ORDER BY ', 1)[0]
             # Les deux booléens SQLite (0/1) sont liés via des paramètres.
-            filtered_params = params + [int(missing_only), int(no_dependencies)]
+            filtered_params = params + [int(missing_only), int(no_dependencies), int(missing_objects_only)]
             total = db.db.execute('SELECT COUNT(*) FROM (' + count_sql + ')', filtered_params).fetchone()[0]
             rows = db.db.execute(sql, filtered_params + [min(limit,500),offset])
             # Le vieux fichier SQLite peut ne pas posséder cette table.

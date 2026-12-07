@@ -91,9 +91,9 @@ def grouped_links(db, object_ids, direction):
             # Une entrée required_by n'a pas besoin de cet indicateur.
             if direction == 'depend_on':
                 exists = db.db.execute(
-                    'SELECT 1 FROM objects WHERE object_id=? OR entity_id=? LIMIT 1',
+                    'SELECT object_type FROM objects WHERE object_id=? OR entity_id=? LIMIT 1',
                     (peer, peer)).fetchone()
-                if not exists:
+                if not exists or exists['object_type'] == 'missing':
                     item['missing'] = True
     return list(grouped.values())
 
