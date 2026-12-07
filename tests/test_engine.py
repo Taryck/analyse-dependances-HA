@@ -28,6 +28,51 @@ class IntegrationEngineTests(unittest.TestCase):
                 self.assertEqual(detail['depend_on'][0]['file'],'core.config_entries')
             finally:db.close()
 
+    def test_missing_dependency_targets_are_searchable_and_filterable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            service = GraphService(tmp)
+            service.storage.mkdir(parents=True, exist_ok=True)
+            db = Database(service.db_path)
+            try:
+                db.add({'object_id':'sensor.tarif_tempo_precedent',
+                        'domain':'sensor','object_type':'entity',
+                        'source_type':'json','source_file':'core.entity_registry',
+                        'entity_id':'sensor.tarif_tempo_precedent',
+                        'name':'Tarif Tempo précédent','attributes':{}})
+                target = 'select.jardin_lixee_tarif_tempo'
+                db.db.execute(
+                    "INSERT INTO dependencies(source_id,target_id,source_file,yaml_path,reference_type) "
+                    "VALUES (?,?,?,?,?)",
+                    ('sensor.tarif_tempo_precedent',target,'tbe_templates.yaml',
+                     'template[3].shared.trigger[1].entity_id','direct'))
+                db.db.execute("""
+                    INSERT OR IGNORE INTO objects
+                        (object_id,domain,object_type,source_type,source_file,name,attributes)
+                    SELECT DISTINCT d.target_id, substr(d.target_id,1,instr(d.target_id,'.')-1),
+                           'missing','dependency',d.source_file,d.target_id,'{}'
+                    FROM dependencies d
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM objects o
+                        WHERE o.object_id=d.target_id OR o.entity_id=d.target_id
+                    )
+                """)
+                db.commit()
+            finally:
+                db.close()
+
+            found = service.list_objects(query='select.jardin_lixee_tarif_tempo')
+            self.assertEqual(found['total'], 1)
+            self.assertEqual(found['items'][0]['object_type'], 'missing')
+            only_missing = service.list_objects(missing_objects_only=True)
+            self.assertEqual(only_missing['total'], 1)
+            self.assertEqual(only_missing['items'][0]['object_id'],
+                             'select.jardin_lixee_tarif_tempo')
+            self.assertEqual(service.list_objects(missing_only=True)['total'], 1)
+            detail = service.detail('select.jardin_lixee_tarif_tempo')
+            self.assertEqual(detail['object']['object_type'], 'missing')
+            self.assertEqual([x['id'] for x in detail['required_by']],
+                             ['sensor.tarif_tempo_precedent'])
+
     def test_service_list(self):
         with tempfile.TemporaryDirectory() as tmp:
             service=GraphService(tmp)
