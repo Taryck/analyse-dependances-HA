@@ -1,6 +1,6 @@
 # Dependency Graph — intégration Home Assistant (HACS)
 
-**Version 1.6.0b1 — intégration Home Assistant.**
+**Version 1.6.0b2 — intégration Home Assistant.**
 
 Explorateur des entités, assistants, automatisations, catégories et dépendances de configuration.
 
@@ -14,6 +14,14 @@ Explorateur des entités, assistants, automatisations, catégories et dépendanc
 
 Le panneau est réservé aux administrateurs. Il propose recherche, filtres domaine/catégorie,
 listes paginées, fiches JSON, dépendances entrantes/sortantes et liens de navigation.
+
+### Nouveautés 1.6.0b2
+
+- Les filtres **Dépendance manquante**, **Objet inutile** et **Objet manquant** sont combinés en **OU** : cocher plusieurs cases affiche les objets correspondant à au moins un des critères.
+- Un objet manquant est signalé par un triangle rouge seul dans la colonne **État** ; le survol précise son origine.
+- Un rappel indique le rechargement forcé du panneau après mise à jour (`Ctrl + F5`).
+- L’URL du fichier `panel.js` inclut la version de l’intégration afin d’éviter de réutiliser une ancienne ressource mise en cache.
+- Les libellés et infobulles ajoutés sont traduits en français et en anglais.
 
 ## Stockage
 
@@ -55,7 +63,9 @@ La suite vérifie la compatibilité des imports du moteur, les données SQLite e
 ## Interface 1.5.0b1
 
 Le panneau s'appelle toujours `frontend/panel.js`. Après la mise à jour HACS,
-redémarrer Home Assistant et forcer le rechargement du navigateur (Ctrl+F5).
+redémarrer Home Assistant. Le panneau change d’URL JavaScript à chaque version ;
+si l’ancien panneau reste affiché, forcer aussi le rechargement du navigateur
+avec Ctrl+F5 (Ctrl+Maj+R sous Chrome).
 Le détail affiche les automatismes au format YAML reconstruit depuis les
 données analysées (pas les commentaires ni la mise en page originale).
 Les entités Template liées à une entrée `core.config_entries` affichent les

@@ -194,16 +194,20 @@ class GraphService:
               ) SELECT *,CASE WHEN domain IN ('area','floor','category','label') THEN 0 ELSE functional_out END AS depend_on_count,
                   functional_in+CASE WHEN domain IN ('area','floor','category','label') THEN org_in ELSE 0 END AS required_by_count
               FROM counted
-              WHERE (NOT ? OR missing_count > 0)
-                AND (NOT ? OR (functional_out = 0 AND functional_in = 0 AND org_in = 0 AND org_out = 0))
-                AND (NOT ? OR object_type='missing')
+              WHERE (NOT (? OR ? OR ?)
+                     OR (? AND missing_count > 0)
+                     OR (? AND (functional_out = 0 AND functional_in = 0 AND org_in = 0 AND org_out = 0))
+                     OR (? AND object_type='missing'))
               ORDER BY {order} {direction},object_id ASC LIMIT ? OFFSET ?"""
             # Pour conserver une pagination correcte, le total doit respecter
             # exactement les mêmes filtres calculés que la requête de lignes.
             # Une sous-requête compte les résultats sans LIMIT/OFFSET.
             count_sql = sql.rsplit(' ORDER BY ', 1)[0]
             # Les deux booléens SQLite (0/1) sont liés via des paramètres.
-            filtered_params = params + [int(missing_only), int(no_dependencies), int(missing_objects_only)]
+            # Les trois filtres d'anomalies sont combinés en OU.
+            # Les autres filtres (recherche, domaine, localisation...) restent en ET.
+            selected_errors = [int(missing_only), int(no_dependencies), int(missing_objects_only)]
+            filtered_params = params + selected_errors + selected_errors
             total = db.db.execute('SELECT COUNT(*) FROM (' + count_sql + ')', filtered_params).fetchone()[0]
             rows = db.db.execute(sql, filtered_params + [min(limit,500),offset])
             # Le vieux fichier SQLite peut ne pas posséder cette table.
