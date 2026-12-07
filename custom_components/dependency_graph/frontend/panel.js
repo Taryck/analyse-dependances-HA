@@ -402,11 +402,16 @@ class DependencyGraphPanel extends HTMLElement {
         // Le survol donne le nombre exact de références manquantes.
         const state = document.createElement('td');
         state.className = 'num';
-        state.textContent = obj.missing_count ? '⚠ ' + obj.missing_count : '✓';
-        state.title = obj.missing_count
-          ? obj.missing_count + ' référence(s) manquante(s)'
-          : 'Aucune référence manquante';
-        if (obj.missing_count) state.classList.add('missing');
+        const isMissingObject = obj.object_type === 'missing';
+        state.textContent = isMissingObject
+          ? '⚠ Objet manquant'
+          : obj.missing_count ? '⚠ ' + obj.missing_count : '✓';
+        state.title = isMissingObject
+          ? 'Objet absent du registre Home Assistant, créé depuis une dépendance'
+          : obj.missing_count
+            ? obj.missing_count + ' référence(s) manquante(s)'
+            : 'Aucune référence manquante';
+        if (isMissingObject || obj.missing_count) state.classList.add('missing');
         row.append(state);
         body.append(row);
       }
