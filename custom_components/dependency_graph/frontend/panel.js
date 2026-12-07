@@ -119,6 +119,10 @@ class DependencyGraphPanel extends HTMLElement {
         const value = element.getAttribute('placeholder');
         if (this.translations[value]) element.setAttribute('placeholder', this.translations[value]);
       }
+      for (const element of this.shadowRoot.querySelectorAll('[title]')) {
+        const value = element.getAttribute('title');
+        if (this.translations[value]) element.setAttribute('title', this.translations[value]);
+      }
     } catch (error) {
       console.warn('Dependency Graph: translations unavailable', error);
     }
@@ -165,6 +169,8 @@ class DependencyGraphPanel extends HTMLElement {
       .filter-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
       .topbar{display:flex;justify-content:space-between;align-items:center;gap:16px}
       .analysis-controls{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+      .analysis-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+      .refresh-reminder{font-size:12px;color:var(--secondary-text-color);cursor:help;white-space:nowrap}
       .analysis-controls button{font-weight:700;white-space:nowrap}
       .analysis-controls button.stale{background:var(--warning-color,#f3ad25);color:#111;border-color:var(--warning-color,#f3ad25)}
       .analysis-controls small{font-size:11px;color:var(--secondary-text-color)}
@@ -178,7 +184,7 @@ class DependencyGraphPanel extends HTMLElement {
     </style><div class="wrap">
     <!-- Le logo est servi par HA depuis le répertoire local de l'intégration. -->
     <header class="topbar"><div class="heading"><img src="/dependency_graph_brand/icon.png" alt="Logo Dependency Graph"><h1>Graphe des dépendances</h1></div>
-      <div class="analysis-controls"><button id="analyze">♻ Analyser</button><small id="analyzed-at">Dernière analyse : inconnue</small></div></header>
+      <div class="analysis-controls"><div class="analysis-actions"><small id="refresh-reminder" class="refresh-reminder" title="Après chaque mise à jour de l’add-on, appuyez sur Ctrl + F5 pour forcer le rechargement du panneau et charger la dernière version de panel.js.">Ctrl + F5 après mise à jour</small><button id="analyze">♻ Analyser</button></div><small id="analyzed-at">Dernière analyse : inconnue</small></div></header>
     <div class="field"><label for="query">Rechercher un objet</label><input id="query" placeholder="Mots-clés (ex. chauffage temps)"></div>
     <!-- Trois groupes distincts : chaque groupe garde ses deux filtres côte à côte. -->
     <div class="filter-groups">
@@ -404,13 +410,13 @@ class DependencyGraphPanel extends HTMLElement {
         state.className = 'num';
         const isMissingObject = obj.object_type === 'missing';
         state.textContent = isMissingObject
-          ? '⚠ Objet manquant'
+          ? '⚠'
           : obj.missing_count ? '⚠ ' + obj.missing_count : '✓';
         state.title = isMissingObject
-          ? 'Objet absent du registre Home Assistant, créé depuis une dépendance'
+          ? this.t('Objet absent du registre Home Assistant, créé depuis une dépendance')
           : obj.missing_count
-            ? obj.missing_count + ' référence(s) manquante(s)'
-            : 'Aucune référence manquante';
+            ? this.t('Références manquantes : ') + obj.missing_count
+            : this.t('Aucune référence manquante');
         if (isMissingObject || obj.missing_count) state.classList.add('missing');
         row.append(state);
         body.append(row);

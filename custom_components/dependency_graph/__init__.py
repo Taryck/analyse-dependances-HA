@@ -4,7 +4,7 @@ from pathlib import Path
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.frontend import async_panel_exists
 from homeassistant.components.http import StaticPathConfig
-from .const import DOMAIN,PANEL_PATH
+from .const import DOMAIN,PANEL_PATH,PANEL_VERSION
 from .service import GraphService
 from .websocket import register
 
@@ -21,7 +21,7 @@ async def async_setup_entry(hass,entry):
         ])
         await panel_custom.async_register_panel(
             hass,frontend_url_path=PANEL_PATH,webcomponent_name='dependency-graph-panel',
-            module_url='/dependency_graph_static/panel.js',sidebar_title='Dépendances',
+            module_url=f'/dependency_graph_static/panel.js?v={PANEL_VERSION}',sidebar_title='Dépendances',
             sidebar_icon='mdi:graph-outline',require_admin=True,embed_iframe=False)
     return True
 
