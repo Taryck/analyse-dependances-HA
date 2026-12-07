@@ -199,7 +199,7 @@ class DependencyGraphPanel extends HTMLElement {
         <div class="field"><label for="unit">Unité (kWh, A, V, W…)</label><select id="unit" multiple size="4" title="Sélection multiple avec Ctrl/Cmd ou Maj"><option value="">Toutes les unités</option></select></div>
       </div></fieldset>
     </div>
-    <div class="checkboxes"><label><input type="checkbox" id="missing-only"> Dépendance manquante</label><label><input type="checkbox" id="no-dependencies"> Objet inutile</label></div>
+    <div class="checkboxes"><label><input type="checkbox" id="missing-only"> Dépendance manquante</label><label><input type="checkbox" id="no-dependencies"> Objet inutile</label><label><input type="checkbox" id="missing-objects-only"> Objet manquant</label></div>
     <p id="status" class="muted" role="status"></p>
     <div class="layout"><section class="panel"><h2>Objets <span id="total"></span></h2><div class="table-scroll"><table><thead><tr>
       <th class="sort" data-sort="object_id">Objet</th><th class="sort" data-sort="name">Nom</th><th class="sort" data-sort="floor_name">Étage</th><th class="sort" data-sort="area_name">Pièce</th>
@@ -210,7 +210,7 @@ class DependencyGraphPanel extends HTMLElement {
     this.$('query').addEventListener('input',()=>{clearTimeout(this._debounce);this._debounce=setTimeout(()=>{this.offset=0;this.list()},250)});
     for(const id of ['family','domain','scope','category','floor','area','measurement','unit'])this.$(id).addEventListener('change',()=>{this.offset=0;if(id==='family')this.domains();if(id==='scope')this.categories();if(id==='floor')this.areas();if(id==='measurement'||id==='unit')this.measurementUnits(id);this.list()});
     this.shadowRoot.querySelectorAll('th[data-sort]').forEach(th=>th.onclick=()=>{const next=th.dataset.sort;this.descending=this.sort===next?!this.descending:false;this.sort=next;this.offset=0;this.updateSort();this.list()});
-    this.$('missing-only').onchange=()=>{this.offset=0;this.list()};this.$('no-dependencies').onchange=()=>{this.offset=0;this.list()};
+    this.$('missing-only').onchange=()=>{this.offset=0;this.list()};this.$('no-dependencies').onchange=()=>{this.offset=0;this.list()};this.$('missing-objects-only').onchange=()=>{this.offset=0;this.list()};
     this.$('prev').onclick=()=>{this.offset=Math.max(0,this.offset-this.limit);this.list()};this.$('next').onclick=()=>{this.offset+=this.limit;this.list()};// Le bouton est branché une seule fois, au montage du panneau.
     this.$('analyze').onclick=()=>this.analyze();
     if(this._hass)this.start();
@@ -351,7 +351,8 @@ class DependencyGraphPanel extends HTMLElement {
       sort: this.sort,
       descending: this.descending,
       missing_only: this.$('missing-only').checked,
-      no_dependencies: this.$('no-dependencies').checked
+      no_dependencies: this.$('no-dependencies').checked,
+      missing_objects_only: this.$('missing-objects-only').checked
     };
 
     try {

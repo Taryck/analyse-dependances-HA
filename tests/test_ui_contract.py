@@ -19,7 +19,7 @@ class UiContractTests(unittest.TestCase):
     def test_ui_controls_have_handlers(self):
         panel = (COMP/'frontend/panel.js').read_text()
         for name in ('family','domain','scope','category','floor','area',
-                     'missing-only','no-dependencies','analyze','prev','next'):
+                     'missing-only','no-dependencies','missing-objects-only','analyze','prev','next'):
             self.assertIn('id="'+name+'"', panel)
             self.assertIn("this.$('"+name+"')", panel)
 
