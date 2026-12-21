@@ -50,6 +50,8 @@ class FilterAndJinjaTests(unittest.TestCase):
                     'source_file': 'core.entity_registry', 'name': name,
                     'floor_name': floor, 'attributes': {},
                 })
+                # Comme lors de l'enrichissement du registre réel.
+                db.db.execute('UPDATE objects SET floor_name=? WHERE object_id=?', (floor, entity))
             db.commit()
             db.close()
             metadata = {

@@ -1,3 +1,10 @@
+# 1.6.0b3
+
+- Résolution des identifiants internes des entités dans les actions, déclencheurs et conditions YAML via le champ `id` de `core.entity_registry`, sans confusion avec `device_id` ni `unique_id`.
+- Signalement des références internes absentes ou ambiguës ; conservation des chemins et des liens inverses.
+- Correction des filtres optionnels non renseignés et du libellé des vues Lovelace.
+- Tests de régression du moteur et mise à jour des contrats de tests multi-sélection.
+
 # 1.6.0b1
 
 - Analyse Jinja : résolution des variables définies par `{% set s = 'entity_id' %}` puis utilisées dans `is_state(s, ...)` ou `states[s]`. Corrige la dépendance de `sensor.ballon_duree_250` vers `binary_sensor.ballon_250_en_marche`.
