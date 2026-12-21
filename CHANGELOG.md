@@ -1,3 +1,9 @@
+# 1.7.0+2026-12-21_1637
+
+- Première publication GitHub Releases pour HACS.
+- Nouvelle convention de version : majeure.mineure.patch+AAAA-MM-JJ_HHMM (Europe/Paris).
+- Reprend les corrections de la version 1.6.0b3.
+
 # 1.6.0b3
 
 - Résolution des identifiants internes des entités dans les actions, déclencheurs et conditions YAML via le champ `id` de `core.entity_registry`, sans confusion avec `device_id` ni `unique_id`.

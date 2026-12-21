@@ -1,6 +1,6 @@
 # Dependency Graph — intégration Home Assistant (HACS)
 
-**Version 1.6.0b3 — intégration Home Assistant.**
+**Version 1.7.0+2026-12-21_1637 — intégration Home Assistant.**
 
 Explorateur des entités, assistants, automatisations, catégories et dépendances de configuration.
 
@@ -14,6 +14,12 @@ Explorateur des entités, assistants, automatisations, catégories et dépendanc
 
 Le panneau est réservé aux administrateurs. Il propose recherche, filtres domaine/catégorie,
 listes paginées, fiches JSON, dépendances entrantes/sortantes et liens de navigation.
+
+### Nouveautés 1.7.0+2026-12-21_1637
+
+- Première version publiée dans GitHub Releases pour HACS.
+- Version majeure.mineure.patch et horodatage de construction au format `AAAA-MM-JJ_HHMM` (Europe/Paris).
+- Intègre les corrections de résolution des identifiants internes de la version précédente.
 
 ### Nouveautés 1.6.0b3
 
