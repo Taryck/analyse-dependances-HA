@@ -144,7 +144,8 @@ class InterfaceFiltersTests(unittest.TestCase):
             self.assertEqual(by_id['area.salon']['depend_on_count'],0)
             self.assertEqual(by_id['area.salon']['required_by_count'],1)
             self.assertEqual(by_id['floor.rdc']['required_by_count'],1)
-            self.assertEqual(service.list_objects(no_dependencies=True)['total'],3)
+            # Les liens d'organisation empêchent aussi de considérer un objet comme inutilisé.
+            self.assertEqual(service.list_objects(no_dependencies=True)['total'],0)
             self.assertEqual(service.list_objects(missing_only=True)['total'],0)
 
     def test_reconcile_config_objects_and_unused_filter(self):

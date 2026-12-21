@@ -104,7 +104,7 @@ class GraphService:
             def selected(value):
                 if isinstance(value, str):
                     return [value] if value else []
-                return [v for v in value if isinstance(v, str) and v]
+                return [v for v in (value or []) if isinstance(v, str) and v]
 
             def in_values(column, values):
                 if values:

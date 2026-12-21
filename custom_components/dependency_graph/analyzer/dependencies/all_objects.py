@@ -13,6 +13,7 @@ JINJA_REF = re.compile(r"(?:states|is_state|is_state_attr|state_attr|has_value|e
 JINJA_SET = re.compile(r"""{%\s*set\s+([a-z_][a-z0-9_]*)\s*=\s*['"]([a-z_][a-z0-9_]*\.[a-z0-9_]+)['"]\s*%}""", re.I)
 JINJA_VARIABLE_USE = re.compile(r"(?:states\s*\[\s*{v}\s*\]|(?:is_state|is_state_attr|state_attr|has_value|expand|states)\s*\(\s*{v}\s*[,\)])", re.I)
 JINJA_DOT = re.compile(r'\bstates\.([a-z_][a-z0-9_]*)\.([a-z0-9_]+)',re.I)
+REGISTRY_ID = re.compile(r'[0-9a-f]{32}')
 DIRECT = {'entity_id','entity','source','above','below','at'}
 SKIP = {'fichier_d_origine','alias','description','name','icon','action','service','condition','device_id','area_id','label_id','domain','platform','unique_id','id'}
 
@@ -40,15 +41,39 @@ def scan_all(root,db,global_path=None):
     data=yaml.safe_load(path.read_text(encoding='utf-8')) or {}
     db.db.execute('DELETE FROM dependencies')
     count=0
+    # Le registre importé conserve déjà le champ id interne dans attributes.
+    # unique_id et device_id n'identifient pas une entité de façon globale.
+    registry_ids = {}
+    for row in db.db.execute(
+        "SELECT entity_id, json_extract(attributes, '$.id') AS registry_id "
+        "FROM objects WHERE source_file='core.entity_registry' AND entity_id IS NOT NULL"
+    ):
+        internal_id = row['registry_id']
+        if isinstance(internal_id, str) and internal_id:
+            registry_ids.setdefault(internal_id, set()).add(row['entity_id'])
+
     def walk(value,source,filename,location,key=None):
         nonlocal count
         if isinstance(value,dict):
             for k,v in value.items():
-                if k not in SKIP:walk(v,source,filename,location+'.'+str(k),k)
+                if k not in SKIP or (k in ('condition', 'action') and isinstance(v, (dict, list))):
+                    walk(v,source,filename,location+'.'+str(k),k)
         elif isinstance(value,list):
             for i,v in enumerate(value):walk(v,source,filename,f'{location}[{i}]',key)
         else:
-            for target,kind in references(value,key):
+            targets = references(value,key)
+            if key == 'entity_id' and isinstance(value, str):
+                internal_id = value.strip()
+                if internal_id in registry_ids or REGISTRY_ID.fullmatch(internal_id):
+                    # Un identifiant explicite de forme domaine.nom reste prioritaire.
+                    if not targets:
+                        candidates = registry_ids.get(internal_id, set())
+                        if len(candidates) == 1:
+                            targets = [(next(iter(candidates)), 'entity_registry_id')]
+                        else:
+                            db.error(filename, f"ID interne d'entité non résolu ou ambigu : "
+                                     f"{internal_id} ({location})")
+            for target,kind in targets:
                 cur=db.db.execute('INSERT OR IGNORE INTO dependencies (source_id,target_id,source_file,yaml_path,reference_type) VALUES (?,?,?,?,?)',(source,target,filename,location,kind))
                 count+=cur.rowcount
     def canonical(domain,uid,fallback):

@@ -21,17 +21,24 @@ class UiContractTests(unittest.TestCase):
         for name in ('family','domain','scope','category','floor','area',
                      'missing-only','no-dependencies','missing-objects-only','analyze','prev','next'):
             self.assertIn('id="'+name+'"', panel)
-            self.assertIn("this.$('"+name+"')", panel)
+            if name in ('family','domain','scope','category','floor','area'):
+                self.assertIn("'" + name + "'", panel)
+                self.assertIn("this.$(id).addEventListener('change'", panel)
+                self.assertIn("this.selected('" + name + "')", panel)
+            else:
+                self.assertIn("this.$('" + name + "')", panel)
 
     def test_filter_response_contract(self):
         panel = (COMP/'frontend/panel.js').read_text()
         service = (COMP/'service.py').read_text()
         for key in ('domain','floor_name','area_name','floor_areas',
                     'category_helpers','category_automation'):
-            self.assertIn(key, panel)
             if key.startswith('category_'):
+                self.assertIn("this.values['category_'+s]", panel)
+                self.assertIn("'" + key.removeprefix('category_') + "'", panel)
                 self.assertIn("'category_'+scope", service)
             else:
+                self.assertIn(key, panel)
                 self.assertIn(key, service)
 
     def test_list_response_contract(self):
