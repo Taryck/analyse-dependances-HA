@@ -211,6 +211,7 @@ def scan_dashboards(root, db, global_path):
         attrs = {
             "url_path": slug, "mode": mode, "view_titles": view_titles,
             "strategy": config.get("strategy"),
+            "dashboard_configuration": config,
         }
         db.add({
             "object_id": source, "domain": "dashboard", "object_type": "dashboard",

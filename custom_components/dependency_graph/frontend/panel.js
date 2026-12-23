@@ -185,7 +185,7 @@ class DependencyGraphPanel extends HTMLElement {
     <!-- Le logo est servi par HA depuis le répertoire local de l'intégration. -->
     <header class="topbar"><div class="heading"><img src="/dependency_graph_brand/icon.png" alt="Logo Dependency Graph"><h1>Graphe des dépendances</h1></div>
       <div class="analysis-controls"><div class="analysis-actions"><small id="refresh-reminder" class="refresh-reminder" title="Après chaque mise à jour de l’add-on, appuyez sur Ctrl + F5 pour forcer le rechargement du panneau et charger la dernière version de panel.js.">Ctrl + F5 après mise à jour</small><button id="analyze">♻ Analyser</button></div><small id="analyzed-at">Dernière analyse : inconnue</small></div></header>
-    <div class="field"><label for="query">Rechercher un objet</label><input id="query" placeholder="Mots-clés (ex. chauffage temps)"></div>
+    <div class="field"><label for="query">Rechercher un objet</label><input id="query" placeholder="Nom, identifiant ou fragment de code"></div>
     <!-- Trois groupes distincts : chaque groupe garde ses deux filtres côte à côte. -->
     <div class="filter-groups">
       <fieldset class="filter-group"><legend>Objets</legend><div class="filter-pair">
@@ -213,6 +213,16 @@ class DependencyGraphPanel extends HTMLElement {
     </tr></thead><tbody id="rows"></tbody></table></div><div class="pagination"><button id="prev">Précédent</button><span id="page" class="muted"></span><button id="next">Suivant</button></div></section>
     <section class="panel" id="details"><h2>Détails</h2><p>Sélectionnez un objet.</p></section></div></div>`;
     this.$=id=>this.shadowRoot.getElementById(id);this.offset=0;this.limit=100;this.sort='object_id';this.descending=false;
+    // Un input HTML retire les retours à la ligne lors d'un collage.
+    // Les remplacer par des espaces conserve les séparations du code Jinja/YAML.
+    this.$('query').addEventListener('paste', event => {
+      const pasted = event.clipboardData?.getData('text/plain') || '';
+      if (!/[\r\n]/.test(pasted)) return;
+      event.preventDefault();
+      const input = this.$('query');
+      input.setRangeText(pasted.replace(/\s+/g, ' '), input.selectionStart, input.selectionEnd, 'end');
+      input.dispatchEvent(new Event('input'));
+    });
     this.$('query').addEventListener('input',()=>{clearTimeout(this._debounce);this._debounce=setTimeout(()=>{this.offset=0;this.list()},250)});
     for(const id of ['family','domain','scope','category','floor','area','measurement','unit'])this.$(id).addEventListener('change',()=>{this.offset=0;if(id==='family')this.domains();if(id==='scope')this.categories();if(id==='floor')this.areas();if(id==='measurement'||id==='unit')this.measurementUnits(id);this.list()});
     this.shadowRoot.querySelectorAll('th[data-sort]').forEach(th=>th.onclick=()=>{const next=th.dataset.sort;this.descending=this.sort===next?!this.descending:false;this.sort=next;this.offset=0;this.updateSort();this.list()});
@@ -361,11 +371,21 @@ class DependencyGraphPanel extends HTMLElement {
       missing_objects_only: this.$('missing-objects-only').checked
     };
 
+    const request = this._listRequest = (this._listRequest || 0) + 1;
     try {
       // 2. Demander au serveur une seule page d'objets.
       // Le serveur est responsable du filtrage et du tri.
       // Le navigateur n'a donc pas besoin de charger tous les objets en mémoire.
       const result = await this.api('list', args);
+      if (request !== this._listRequest) return;
+      // Une fiche reprend la recherche ayant produit la liste, même pendant une nouvelle saisie.
+      const previousQuery = this._resultQuery;
+      this._resultQuery = args.query;
+      if (this._sourceView && previousQuery !== args.query) {
+        const {section, code, data} = this._sourceView;
+        section.querySelector('pre.source')?.remove();
+        this.sourceBlock(section, code, data, args.query);
+      }
       this.$('total').textContent = `(${result.total})`;
       this.analysisTime(result.analyzed_at);
 
@@ -512,11 +532,9 @@ class DependencyGraphPanel extends HTMLElement {
       const props = this.section(box, this.t('Propriétés'));
       this.sourceBlock(props, JSON.stringify(data.object, null, 2), data);
       const source = this.section(box, this.t('Configuration source'));
-      if (data.configuration_yaml) {
-        this.sourceBlock(source, data.configuration_yaml, data);
-      } else {
-        this.sourceBlock(source, JSON.stringify(data.configuration, null, 2), data);
-      }
+      const code = data.source_code || data.configuration_yaml || JSON.stringify(data.configuration, null, 2);
+      this._sourceView = {section: source, code, data};
+      this.sourceBlock(source, code, data, this._resultQuery || '');
     } catch (error) {
       this.status(this.t('Erreur de fiche : ') + error.message);
     }
@@ -539,28 +557,42 @@ class DependencyGraphPanel extends HTMLElement {
    * On découpe la chaîne en fragments texte : aucun innerHTML provenant d'un
    * fichier YAML/JSON n'est exécuté, même si ce fichier contient des balises.
    */
-  sourceBlock(parent, source, data) {
+  sourceBlock(parent, source, data, query='') {
     const block = document.createElement('pre');
     block.className = 'source';
+    const text = String(source || '');
+    const ranges = [];
+    // Conserver les références en gras et ajouter toutes les occurrences du
+    // fragment recherché. Les caractères de Jinja/SQL restent littéraux.
+    const escape = value => value.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
     const ids = [...new Set((data.depend_on || []).map(item => item.id))]
       .filter(Boolean).sort((a,b) => b.length - a.length);
-    if (!ids.length) {
-      block.textContent = source || '';
-    } else {
-      // L'expression ne sert qu'à trouver du texte ; on n'injecte pas de HTML.
-      const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const pattern = new RegExp('(' + ids.map(escape).join('|') + ')', 'g');
-      for (const fragment of String(source || '').split(pattern)) {
-        if (!fragment) continue;
-        if (ids.includes(fragment)) {
-          const bold = document.createElement('strong');
-          bold.textContent = fragment;
-          block.append(bold);
-        } else {
-          block.append(document.createTextNode(fragment));
-        }
+    const patterns = ids.length ? [new RegExp(ids.map(escape).join('|'), 'g')] : [];
+    const terms = String(query || '').trim().split(/\s+/).filter(Boolean);
+    if (terms.length) {
+      patterns.push(new RegExp(terms.map(escape).join('\\s+'), 'gi'));
+    }
+    for (const pattern of patterns) {
+      for (const match of text.matchAll(pattern)) {
+        ranges.push([match.index, match.index + match[0].length]);
       }
     }
+    ranges.sort((a,b) => a[0] - b[0] || a[1] - b[1]);
+    const merged = [];
+    for (const range of ranges) {
+      const last = merged[merged.length - 1];
+      if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1]);
+      else merged.push(range);
+    }
+    let cursor = 0;
+    for (const [start, end] of merged) {
+      block.append(document.createTextNode(text.slice(cursor, start)));
+      const bold = document.createElement('strong');
+      bold.textContent = text.slice(start, end);
+      block.append(bold);
+      cursor = end;
+    }
+    block.append(document.createTextNode(text.slice(cursor)));
     parent.append(block);
   }
   /**

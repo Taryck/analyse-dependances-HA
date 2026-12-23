@@ -65,5 +65,6 @@
   "objets, ": "objects, ",
   "références, ": "references, ",
   "erreurs": "errors",
-  "Échec : ": "Failed: "
+  "Échec : ": "Failed: ",
+  "Nom, identifiant ou fragment de code": "Name, identifier or code fragment"
 }

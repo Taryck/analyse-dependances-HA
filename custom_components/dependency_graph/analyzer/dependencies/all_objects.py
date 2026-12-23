@@ -3,6 +3,8 @@ import json
 import re
 from pathlib import Path
 import yaml
+from ..parsers.yaml.template_parser import DOMAINS
+from ..readers.include_resolver import ORIGIN, unwrap
 ENTITY = re.compile(r'^[a-z_][a-z0-9_]*\.[a-z0-9_]+$',re.I)
 JINJA_COMMENT = re.compile(r'{#.*?#}',re.S)
 JINJA_BLOCK = re.compile(r'({{.*?}}|{%.*?%})', re.S)
@@ -55,6 +57,10 @@ def scan_all(root,db,global_path=None):
     def walk(value,source,filename,location,key=None):
         nonlocal count
         if isinstance(value,dict):
+            if ORIGIN in value and 'contenu' in value and len(value) == 2:
+                walk(value['contenu'],source,value[ORIGIN],location,key)
+                return
+            filename = value.get(ORIGIN, filename)
             for k,v in value.items():
                 if k not in SKIP or (k in ('condition', 'action') and isinstance(v, (dict, list))):
                     walk(v,source,filename,location+'.'+str(k),k)
@@ -87,25 +93,30 @@ def scan_all(root,db,global_path=None):
             content=content['contenu']
         if section=='automation' and isinstance(content,list):
             for i,item in enumerate(content):
+                item, item_file = unwrap(item, filename)
                 if isinstance(item,dict):
                     uid=item.get('id')
-                    walk(item,canonical('automation',uid,f'automation_config.{uid}'),filename,f'automation[{i}]')
+                    source = canonical('automation', uid, f'automation_config.{uid}') if uid is not None else f'automation_config.anonymous-{i}'
+                    walk(item,source,item_file,f'automation[{i}]')
         elif section=='template' and isinstance(content,list):
             for i,block in enumerate(content):
+                block, block_file = unwrap(block, filename)
                 if not isinstance(block,dict):continue
+                shared = {k:v for k,v in block.items() if k not in (*DOMAINS, ORIGIN)}
                 for domain,items in block.items():
-                    if domain not in ('sensor','binary_sensor','switch','number','select','button','text','cover','light','fan','lock','weather'):continue
+                    if domain not in DOMAINS:continue
+                    items, domain_file = unwrap(items, block_file)
                     if isinstance(items,dict):items=[items]
                     if not isinstance(items,list):continue
                     for j,item in enumerate(items):
+                        item, item_file = unwrap(item, domain_file)
                         if not isinstance(item,dict):continue
                         uid=item.get('unique_id')
-                        if not uid:continue
-                        source=f'template_{domain}.{uid}'
+                        source=f'template_{domain}.{uid}' if uid else f'template_{domain}_config.anonymous-{i}-{j}'
                         entities=list(db.db.execute(
                             "SELECT * FROM objects WHERE domain=? AND unique_id=? "
                             "AND entity_id IS NOT NULL AND json_extract(attributes,'$.platform')='template'",
-                            (domain,str(uid))))
+                            (domain,str(uid)))) if uid else []
                         if len(entities)==1:
                             # L'entité du registre est l'identité canonique du capteur.
                             # La définition YAML enrichit cet objet au lieu de créer
@@ -113,19 +124,21 @@ def scan_all(root,db,global_path=None):
                             entity=entities[0]
                             attrs=json.loads(entity['attributes'] or '{}')
                             attrs['yaml_configuration']=item
+                            attrs['yaml_shared_configuration']=shared
                             if 'trigger' in block:
                                 attrs['yaml_triggers']=block['trigger']
-                            attrs['yaml_source_file']=filename
+                            attrs['yaml_source_file']=item_file
                             db.db.execute(
                                 'UPDATE objects SET attributes=? WHERE object_id=?',
                                 (json.dumps(attrs,ensure_ascii=False),entity['object_id']))
                             db.db.execute('DELETE FROM objects WHERE object_id=?',(source,))
                             source=entity['entity_id']
-                        walk({k:v for k,v in block.items() if k not in ('sensor','binary_sensor','switch','number','select','button','text','cover','light','fan','lock','weather')},source,filename,f'template[{i}].shared')
-                        walk(item,source,filename,f'template[{i}].{domain}[{j}]')
+                        walk(shared,source,block_file,f'template[{i}].shared')
+                        walk(item,source,item_file,f'template[{i}].{domain}[{j}]')
         elif section in ('script','scene') and isinstance(content,dict):
             for key,item in content.items():
-                if isinstance(item,dict):walk(item,f'{section}.{key}',filename,f'{section}.{key}')
+                item, item_file = unwrap(item, filename)
+                if isinstance(item,dict):walk(item,f'{section}.{key}',item_file,f'{section}.{key}')
     # Parcourir toutes les entrées de configuration, pas seulement Template.
     # Une entrée filter, par exemple, contient son capteur source dans options.
     # Plusieurs entités peuvent partager la même entrée : chaque entité doit

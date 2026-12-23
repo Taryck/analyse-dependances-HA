@@ -7,3 +7,8 @@ Cliquer sur un identifiant dans « Dépend de » ou « Utilisé par » pour navi
 Le symbole ⚠ indique une référence absente de l'inventaire.
 
 L'analyse ne modifie pas les entités, les automatisations ou les helpers.
+
+La même recherche accepte un fragment de code YAML/Jinja. Les retours à la ligne et
+les suites d'espaces sont normalisés pour la comparaison ; la fiche met les
+occurrences en gras. Après mise à jour, relancer **Analyser** pour remplir le code
+source dans la base.

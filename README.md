@@ -1,6 +1,6 @@
 # Dependency Graph — intégration Home Assistant (HACS)
 
-**Version 1.7.0+2026-12-21_1637 — intégration Home Assistant.**
+**Version 1.8.0+2026-12-23_1859 — intégration Home Assistant.**
 
 Explorateur des entités, assistants, automatisations, catégories et dépendances de configuration.
 
@@ -14,6 +14,15 @@ Explorateur des entités, assistants, automatisations, catégories et dépendanc
 
 Le panneau est réservé aux administrateurs. Il propose recherche, filtres domaine/catégorie,
 listes paginées, fiches JSON, dépendances entrantes/sortantes et liens de navigation.
+
+### Nouveautés 1.8.0+2026-12-23_1859
+
+- Le champ de recherche existant interroge le nom, l'identifiant **ou la configuration source** (YAML/Jinja, options des assistants et tableaux de bord inventoriés).
+- La colonne SQLite `objects.source_code` contient le code reconstruit, après masquage des champs sensibles. Après mise à jour, cliquer sur **Analyser** pour l'alimenter.
+- Coller un fragment, même multiligne : la recherche de code est littérale, insensible à la casse et aux suites d'espaces/retours à la ligne. Les jokers historiques restent disponibles pour le nom et l'identifiant.
+- Dans la fiche individuelle, les occurrences du fragment sont mises en gras, de même que les références de dépendance déjà mises en évidence.
+- Les directives `!include_dir_*` sont résolues dans les sections YAML prises en charge ; les définitions sans identifiant stable restent consultables sous un identifiant technique, sans prétendre correspondre à une entité HA réelle.
+- L'interface et les filtres sont conservés. Les sources Home Assistant restent en lecture seule.
 
 ### Nouveautés 1.7.0+2026-12-21_1637
 
@@ -47,6 +56,7 @@ listes paginées, fiches JSON, dépendances entrantes/sortantes et liens de navi
 
 - **Bêta** : les API de panneaux peuvent évoluer selon la version de Home Assistant.
 - Les commentaires YAML/Jinja ne sont pas considérés comme dépendances ; les expressions dynamiques restent partiellement non résolues.
+- La recherche porte sur les configurations des objets inventoriés, pas sur l'intégralité des fichiers arbitraires de HA. Le YAML est reconstruit (les commentaires YAML et la mise en page originale ne sont pas conservés). Les packages non inventoriés, les macros Jinja externes et les blueprints non développés ne sont pas indexés automatiquement. Les valeurs en clair incluses dans une chaîne de code ne peuvent pas toujours être détectées comme secrets.
 - `missing: true` signifie absent de l'inventaire, pas forcément absent du Home Assistant actif.
 - Les informations brutes des registres peuvent contenir des métadonnées sensibles ; accès admin obligatoire.
 - Cette version n'est **pas encore validée sur une instance Home Assistant réelle**.

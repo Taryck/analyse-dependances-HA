@@ -29,6 +29,7 @@ from .analyzer.inventory.object_inventory import scan
 from .analyzer.dependencies.all_objects import scan_all
 from .analyzer.detail import build_detail
 from .analyzer.dashboard import scan_dashboards
+from .analyzer.source_code import index_sources, normalize, redact
 
 class GraphService:
     """Encapsule l'analyse CLI pour la réutiliser dans Home Assistant."""
@@ -60,6 +61,7 @@ class GraphService:
                   )
             """)
             db.reconcile_config_objects()
+            index_sources(db)
             objects = db.db.execute('SELECT count(*) FROM objects').fetchone()[0]
             errors = db.db.execute('SELECT count(*) FROM errors').fetchone()[0]
             # La date est écrite seulement après la reconstruction complète.
@@ -84,7 +86,7 @@ class GraphService:
             # Les mots séparés par des espaces sont recherchés dans leur ordre,
             # comme si l'utilisateur avait saisi « chauffage*temps ».
             # Les caractères % et _ sont échappés pour éviter un LIKE inattendu.
-            if query:
+            if query.strip():
                 # Les mots sont séparés par un espace et deviennent des jokers LIKE.
                 # Les caractères SQL spéciaux sont échappés ; * reste un joker.
                 terms = [t for t in re.split(r'\s+', query.strip()) if t]
@@ -95,9 +97,11 @@ class GraphService:
                 pattern = '%' + '%'.join(escape_term(t) for t in terms) + '%'
                 conditions.append(
                     "(lower(o.object_id) LIKE ? ESCAPE '\\' "
-                    "OR lower(COALESCE(o.name,'')) LIKE ? ESCAPE '\\')"
+                    "OR lower(COALESCE(o.name,'')) LIKE ? ESCAPE '\\' "
+                    "OR instr(normalize_code(o.source_code), ?) > 0)"
                 )
-                params.extend([pattern, pattern])
+                db.db.create_function('normalize_code', 1, normalize, deterministic=True)
+                params.extend([pattern, pattern, normalize(query)])
 
             # Chaque filtre accepte zéro, une ou plusieurs valeurs.
             # OU au sein d'un filtre, ET entre les familles de filtres.
@@ -228,13 +232,7 @@ class GraphService:
         Le moteur conserve les registres pour l'analyse, mais l'API ne doit
         pas envoyer les mots de passe ou jetons de core.config_entries.
         """
-        sensitive = re.compile(r'(password|passwd|secret|token|api_key|access_key|private_key|client_secret|authorization|credential)', re.I)
-        if isinstance(value, dict):
-            return {k: ('[MASQUÉ]' if sensitive.search(str(k)) else GraphService._redact(v))
-                    for k, v in value.items()}
-        if isinstance(value, list):
-            return [GraphService._redact(v) for v in value]
-        return value
+        return redact(value)
 
     def detail(self, identifier):
         """Retourne une fiche et les relations regroupées de la V9."""
@@ -323,6 +321,7 @@ class GraphService:
                         self._redact(config), allow_unicode=True,
                         sort_keys=False, default_flow_style=False,
                     )
+            data['source_code'] = obj.pop('source_code', None)
             return self._redact(data)
         finally: db.close()
 
