@@ -1,7 +1,7 @@
 {
   "domain": "dependency_graph",
   "name": "Dependency Graph",
-  "version": "1.8.0+2026-12-23_1859",
+  "version": "1.8.1+2026-12-23_2007",
   "documentation": "https://github.com/Taryck/analyse-dependances-HA",
   "issue_tracker": "https://github.com/Taryck/analyse-dependances-HA/issues",
   "codeowners": [
