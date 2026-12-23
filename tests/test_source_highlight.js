@@ -29,3 +29,16 @@ assert.ok(nodes.every(n => ['strong', '#text'].includes(n.tag)));
 const literal = new Element('section');
 panel.sourceBlock(literal, 'a?b* aXbY a?b*', {}, 'a?b*');
 assert.deepEqual(literal.children[0].children.filter(n => n.tag === 'strong').map(n => n.textContent), ['a?b*', 'a?b*']);
+
+// Version du manifeste : affichage dynamique, sans construction de HTML.
+const manifestVersion = new Element('span');
+panel.$ = id => {
+  assert.equal(id, 'manifest-version');
+  return manifestVersion;
+};
+panel.values = {manifest_version: '9.8.7+test'};
+panel.renderManifestVersion();
+assert.equal(manifestVersion.textContent, '9.8.7+test');
+panel.values = {};
+panel.renderManifestVersion();
+assert.equal(manifestVersion.textContent, '—');

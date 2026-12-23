@@ -1,6 +1,6 @@
 # Dependency Graph — intégration Home Assistant (HACS)
 
-**Version 1.8.1+2026-12-23_2007 — intégration Home Assistant.**
+**Version 1.8.2+2026-12-23_2045 — intégration Home Assistant.**
 
 Explorateur des entités, assistants, automatisations, catégories et dépendances de configuration.
 
@@ -14,6 +14,38 @@ Explorateur des entités, assistants, automatisations, catégories et dépendanc
 
 Le panneau est réservé aux administrateurs. Il propose recherche, filtres domaine/catégorie,
 listes paginées, fiches JSON, dépendances entrantes/sortantes et liens de navigation.
+
+## Mise à jour depuis GitHub sans release (HACS)
+
+Pour tester une nouvelle version du code sans attendre la publication d'une release GitHub :
+
+1. Ouvrir **Outils de développement → Actions** dans Home Assistant.
+2. Choisir l'action **Installer une mise à jour** (`update.install`).
+3. Dans les cibles, sélectionner l'entité de mise à jour HACS de **Dependency Graph**.
+4. Activer le champ **Version** et saisir `main` (branche par défaut, dernière version du code).
+5. Exécuter l'action, attendre la fin du téléchargement puis **redémarrer Home Assistant**.
+6. Rouvrir le panneau **Dépendances**. Si nécessaire, recharger le navigateur avec Ctrl + F5.
+   Cliquer sur **Analyser** pour reconstruire l'index avec la version installée.
+
+La même action peut être exécutée en mode YAML :
+
+```yaml
+action: update.install
+target:
+  entity_id: update.dependency_graph_update
+data:
+  version: main
+```
+
+Adapter l'identifiant de l'entité si nécessaire : utiliser celui de l'entité de mise à jour HACS de Dependency Graph.
+HACS accepte aussi une branche publique, un tag ou le SHA complet d'un commit GitHub, même si cette version n'apparaît pas dans la liste des releases du menu de réinstallation. Voir la [documentation HACS sur l'action d'installation](https://hacs.dev/docs/use/entities/update/#install-action).
+
+**Vérifier la version installée :** sous le titre du panneau, la ligne **Version (manifest.json)** indique la version lue dans le fichier manifeste réellement installé. Elle peut être différente du tag de la release GitHub ou de la version affichée par HACS, en particulier après une installation de `main`.
+
+### Nouveautés 1.8.2+2026-12-23_2045
+
+- Affichage de la version du manifeste installé dans l'en-tête du panneau, même avant la première analyse.
+- Documentation de la mise à jour HACS depuis une branche ou un commit, sans release GitHub.
 
 ### Nouveautés 1.8.1+2026-12-23_2007
 

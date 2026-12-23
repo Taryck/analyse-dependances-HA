@@ -326,11 +326,21 @@ class GraphService:
         finally: db.close()
 
     def values(self, measurements=None):
-        """Valeurs de filtres et catégories par portée."""
-        if not self.db_path.is_file():return {}
+        """Version du manifeste installé et valeurs de filtres par portée."""
+        # La version est indépendante du tag HACS et de la base d'analyse.
+        # Lire le manifeste local dans le thread qui traite la requête.
+        try:
+            manifest = json.loads(Path(__file__).with_name('manifest.json').read_text(encoding='utf-8'))
+            version = manifest['version']
+            if not isinstance(version, str) or not version.strip():
+                version = None
+        except (OSError, ValueError, KeyError, TypeError):
+            version = None
+        result = {'manifest_version': version}
+        if not self.db_path.is_file():
+            return result
         db=Database(self.db_path)
         try:
-            result={}
             for col in ('domain','area_name','floor_name'):
                 result[col]=[r[0] for r in db.db.execute(f'SELECT DISTINCT {col} FROM objects WHERE {col} IS NOT NULL ORDER BY {col}')]
             # Un couple (étage, pièce) provient directement des objets area.
