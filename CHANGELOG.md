@@ -1,3 +1,9 @@
+# 1.8.1+2026-12-23_2007
+
+- Correction de la régression qui bloquait l'analyse lorsqu'un répertoire `!include_dir_*` était absent.
+- Les quatre variantes d'inclusion de répertoire conservent leur type vide respectif (liste ou dictionnaire), avec avertissement.
+- Quatre tests de non-régression, dont une analyse complète sans répertoire themes.
+
 # 1.8.0+2026-12-23_1859
 
 - Ajout de `objects.source_code` et migration SQLite automatique ; indexation lors de l'analyse manuelle.

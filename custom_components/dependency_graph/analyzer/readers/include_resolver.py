@@ -3,8 +3,12 @@
 Le marqueur fichier_d_origine est une clé YAML ordinaire, lisible par PyYAML.
 Il est ajouté aux objets inclus (pas aux sous-dictionnaires d'actions).
 """
+import logging
 from pathlib import Path
+from stat import S_ISDIR
 import yaml
+
+_LOGGER = logging.getLogger(__name__)
 
 ORIGIN = 'fichier_d_origine'
 
@@ -45,11 +49,20 @@ def load_config(root):
                 folder = (path.parent / loader.construct_scalar(node)).resolve()
                 if not folder.is_relative_to(root):
                     raise ValueError(f'Include hors configuration : {folder}')
-                if not folder.is_dir():
-                    raise ValueError(f'Répertoire include introuvable : {folder}')
-                files = sorted(p for p in folder.rglob('*.yaml')
-                               if p.is_file() and not any(part.startswith('.')
-                               for part in p.relative_to(folder).parts))
+                # Une inclusion de répertoire absente (ex. frontend/themes)
+                # n'empêche pas l'inventaire des autres objets. Conserver les
+                # erreurs d'accès et les chemins présents mais non-répertoires.
+                try:
+                    mode = folder.stat().st_mode
+                except FileNotFoundError:
+                    _LOGGER.warning('Répertoire include absent, traité comme vide : %s', folder)
+                    files = []
+                else:
+                    if not S_ISDIR(mode):
+                        raise ValueError(f'Include : le chemin n’est pas un répertoire : {folder}')
+                    files = sorted(p for p in folder.rglob('*.yaml')
+                                   if p.is_file() and not any(part.startswith('.')
+                                   for part in p.relative_to(folder).parts))
                 docs = [(p, load(p)) for p in files]
 
                 def mark(value, file):

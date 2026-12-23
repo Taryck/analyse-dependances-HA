@@ -1,6 +1,6 @@
 # Dependency Graph — intégration Home Assistant (HACS)
 
-**Version 1.8.0+2026-12-23_1859 — intégration Home Assistant.**
+**Version 1.8.1+2026-12-23_2007 — intégration Home Assistant.**
 
 Explorateur des entités, assistants, automatisations, catégories et dépendances de configuration.
 
@@ -14,6 +14,11 @@ Explorateur des entités, assistants, automatisations, catégories et dépendanc
 
 Le panneau est réservé aux administrateurs. Il propose recherche, filtres domaine/catégorie,
 listes paginées, fiches JSON, dépendances entrantes/sortantes et liens de navigation.
+
+### Nouveautés 1.8.1+2026-12-23_2007
+
+- Un répertoire référencé par `!include_dir_*` mais absent (par exemple `/config/themes`) est traité comme vide, avec un avertissement dans les journaux, sans interrompre l'analyse.
+- Les erreurs d'accès, les chemins hors configuration et les fichiers YAML invalides restent signalés.
 
 ### Nouveautés 1.8.0+2026-12-23_1859
 
