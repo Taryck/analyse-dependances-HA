@@ -1,3 +1,8 @@
+# 1.8.2+2026-12-23_2045
+
+- Affichage de la version de `manifest.json` installé dans l'en-tête du panneau, indépendamment de la release HACS et de l'état de la base SQLite.
+- Documentation de la procédure de mise à jour HACS sans release GitHub.
+
 # 1.8.1+2026-12-23_2007
 
 - Correction de la régression qui bloquait l'analyse lorsqu'un répertoire `!include_dir_*` était absent.

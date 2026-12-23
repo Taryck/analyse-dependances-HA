@@ -179,11 +179,12 @@ class DependencyGraphPanel extends HTMLElement {
       .checkboxes input{min-width:auto}
       @media(max-width:1100px){.filter-groups{grid-template-columns:1fr}}
       .heading{display:flex;align-items:center;gap:15px;margin-bottom:14px}.heading img{width:64px;height:64px;object-fit:contain;aspect-ratio:1/1;border-radius:8px;background:white;padding:3px;box-sizing:border-box;flex-shrink:0}.heading h1{margin:0;font-size:25px}.toolbar{display:flex;align-items:end;justify-content:flex-end}.toolbar button{width:100%}.sort:hover{text-decoration:underline}.sort{user-select:none}.meta-name{font-size:11px;color:var(--secondary-text-color);margin-top:3px}.object-cell{min-width:165px}.counter{font-variant-numeric:tabular-nums}.details-head{overflow-wrap:anywhere}
+      .manifest-version{display:block;color:var(--secondary-text-color);font-size:12px;overflow-wrap:anywhere;margin-top:3px}
       /* On empile les panneaux plus tôt, pour éviter le tableau écrasé. */
       @media(max-width:1150px){.layout{grid-template-columns:minmax(0,1fr)!important}}
     </style><div class="wrap">
     <!-- Le logo est servi par HA depuis le répertoire local de l'intégration. -->
-    <header class="topbar"><div class="heading"><img src="/dependency_graph_brand/icon.png" alt="Logo Dependency Graph"><h1>Graphe des dépendances</h1></div>
+    <header class="topbar"><div class="heading"><img src="/dependency_graph_brand/icon.png" alt="Logo Dependency Graph"><div><h1>Graphe des dépendances</h1><small class="manifest-version">Version (manifest.json) : <span id="manifest-version">—</span></small></div></div>
       <div class="analysis-controls"><div class="analysis-actions"><small id="refresh-reminder" class="refresh-reminder" title="Après chaque mise à jour de l’add-on, appuyez sur Ctrl + F5 pour forcer le rechargement du panneau et charger la dernière version de panel.js.">Ctrl + F5 après mise à jour</small><button id="analyze">♻ Analyser</button></div><small id="analyzed-at">Dernière analyse : inconnue</small></div></header>
     <div class="field"><label for="query">Rechercher un objet</label><input id="query" placeholder="Nom, identifiant ou fragment de code"></div>
     <!-- Trois groupes distincts : chaque groupe garde ses deux filtres côte à côte. -->
@@ -327,13 +328,17 @@ class DependencyGraphPanel extends HTMLElement {
     button.classList.toggle('stale',!valid||(Date.now()-date.getTime()>24*60*60*1000));
   }
 
+  renderManifestVersion(){
+    this.$('manifest-version').textContent = this.values?.manifest_version || '—';
+  }
+
   // Charge les valeurs de filtres avant la première liste.
   /**
    * start : Au premier chargement, lit les valeurs de filtres puis l’inventaire. Aucune analyse lourde ne démarre automatiquement.
    * Les étapes sont volontairement séparées de la présentation pour faciliter
    * la maintenance et le diagnostic depuis la console du navigateur.
    */
-  async start(){this._started=true;try{this.values=await this.api('values');this.domains();this.categories();this.fill('floor',this.values.floor_name||[]);this.areas();this.measurementUnits();this.updateSort();await this.list()}catch(e){this.status(e.message)}}
+  async start(){this._started=true;try{this.values=await this.api('values');this.renderManifestVersion();this.domains();this.categories();this.fill('floor',this.values.floor_name||[]);this.areas();this.measurementUnits();this.updateSort();await this.list()}catch(e){this.status(e.message)}}
   // ▲ / ▼ reflète le tri choisi en cliquant sur un titre de colonne.
   /**
    * updateSort : Conserve une seule colonne de tri active et ajoute une flèche à son libellé. Le tri réel se fait en SQLite.
@@ -610,6 +615,6 @@ class DependencyGraphPanel extends HTMLElement {
    * Les étapes sont volontairement séparées de la présentation pour faciliter
    * la maintenance et le diagnostic depuis la console du navigateur.
    */
-  async analyze(){const b=this.$('analyze');b.disabled=true;this.status(this.t('Analyse en cours…'));try{const result=await this.api('analyze');this.values=await this.api('values');this.domains();this.categories();this.fill('floor',this.values.floor_name||[]);this.areas();this.measurementUnits();this.offset=0;await this.list();this.status(`${this.t('Analyse terminée : ')}${result.objects} ${this.t('objets, ')}${result.dependencies} ${this.t('références, ')}${result.errors} ${this.t('erreurs')}`)}catch(e){this.status(this.t('Échec : ')+e.message)}finally{b.disabled=false}}
+  async analyze(){const b=this.$('analyze');b.disabled=true;this.status(this.t('Analyse en cours…'));try{const result=await this.api('analyze');this.values=await this.api('values');this.renderManifestVersion();this.domains();this.categories();this.fill('floor',this.values.floor_name||[]);this.areas();this.measurementUnits();this.offset=0;await this.list();this.status(`${this.t('Analyse terminée : ')}${result.objects} ${this.t('objets, ')}${result.dependencies} ${this.t('références, ')}${result.errors} ${this.t('erreurs')}`)}catch(e){this.status(this.t('Échec : ')+e.message)}finally{b.disabled=false}}
 }
 customElements.define('dependency-graph-panel',DependencyGraphPanel);
