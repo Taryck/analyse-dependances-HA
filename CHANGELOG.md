@@ -1,3 +1,10 @@
+# 1.8.0+2026-12-23_1859
+
+- Ajout de `objects.source_code` et migration SQLite automatique ; indexation lors de l'analyse manuelle.
+- Recherche unifiée nom/identifiant/code, fragments multilignes, mise en gras des occurrences dans la fiche.
+- Conservation des configurations Lovelace, des blocs Template partagés et des définitions sans identifiant ; résolution des includes de répertoire dans les sections prises en charge.
+- Tests du moteur, de la migration et du surlignage JavaScript.
+
 # 1.7.0+2026-12-21_1637
 
 - Première publication GitHub Releases pour HACS.

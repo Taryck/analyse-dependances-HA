@@ -30,7 +30,7 @@ class Database:
     def _ensure_columns(self):
         columns = {row[1] for row in self.db.execute('PRAGMA table_info(objects)')}
         for column in ('area_id','area_name','floor_id','floor_name',
-                       'category_id','category_name','labels'):
+                       'category_id','category_name','labels','source_code'):
             if column not in columns:
                 self.db.execute(f'ALTER TABLE objects ADD COLUMN {column} TEXT')
         for table in ('objects','dependencies','errors'):
